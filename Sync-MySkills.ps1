@@ -26,7 +26,7 @@ $extractDir = Join-Path $tmpRoot "extracted"
 New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
 
 try {
-  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::Tls12
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   Write-Host "1) 깃허브 최신 스킬 패키지 다운로드 중: $zipUrl" -ForegroundColor Cyan
   Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing
   [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)

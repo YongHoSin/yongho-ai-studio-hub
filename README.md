@@ -19,10 +19,10 @@
 
 ### 1. 내 스킬 전체를 로컬 Antigravity에 동기화
 ```powershell
-.\Sync-MySkills.ps1 -RepoUrl "https://github.com/YongHoSin/yongho-ai-studio-hub"
+powershell -ExecutionPolicy Bypass -File .\Sync-MySkills.ps1
 ```
 
 ### 2. 특정 카테고리 프로젝트만 골라서 내려받기
 ```powershell
-.\Pull-MyProject.ps1 -RepoUrl "https://github.com/YongHoSin/yongho-ai-studio-hub" -Category "03_web_ai_character_chat" -OutDir ".\character_chat"
+powershell -ExecutionPolicy Bypass -File .\Pull-MyProject.ps1 -Category "03_web_ai_character_chat" -OutDir ".\character_chat"
 ```

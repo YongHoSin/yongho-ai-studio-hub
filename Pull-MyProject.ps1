@@ -23,7 +23,7 @@ $extractDir = Join-Path $tmpRoot "extracted"
 New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
 
 try {
-  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::Tls12
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -UseBasicParsing
   [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)
   $rootDir = Get-ChildItem $extractDir -Directory | Select-Object -First 1
