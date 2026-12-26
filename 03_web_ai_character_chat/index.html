@@ -109,6 +109,16 @@
               <div class="live-reaction-bubble hidden" id="liveReactionBubble"></div>
             </div>
 
+            <!-- AI Channel Studio Multi-AI Brain Selector Bar -->
+            <div id="studioBrainBar" class="studio-brain-bar">
+              <button type="button" class="sbrain-pill active" data-mode="auto" onclick="selectStudioBrainMode('auto')" title="질문 성격에 따라 ChatGPT·Gemini·Claude 자동 배정">⚡자동</button>
+              <button type="button" class="sbrain-pill" data-mode="council" onclick="selectStudioBrainMode('council')" title="3대 AI 독립분석→익명 피어리뷰→악마의 대변인 반론→합의 답변">🏛️위원회</button>
+              <button type="button" class="sbrain-pill" data-mode="chatgpt" onclick="selectStudioBrainMode('chatgpt')" title="ChatGPT 실행·체크리스트 브레인">🟢GPT</button>
+              <button type="button" class="sbrain-pill" data-mode="gemini" onclick="selectStudioBrainMode('gemini')" title="Gemini 트렌드·데이터 비교 브레인">🔵Gemini</button>
+              <button type="button" class="sbrain-pill" data-mode="claude" onclick="selectStudioBrainMode('claude')" title="Claude 공감·스토리 심층 브레인">🟠Claude</button>
+              <a class="sbrain-ext" href="https://animated-stroopwafel-fea765.netlify.app/" target="_blank" rel="noopener" title="AI 채널 스튜디오 전체 화면 열기">↗스튜디오</a>
+            </div>
+
             <div class="chat-messages" id="chatMessages"></div>
 
             <!-- Immersive Away Bar (NO cold payment popup!) -->
@@ -290,19 +300,25 @@
         </div>
       </div>
 
-      <!-- Gemini API Key Setup -->
+      <!-- Multi-AI Channel Studio Key Setup -->
       <div class="insp-card">
-        <h3>🔑 Google Gemini API 키 연결 (실제 AI 자유 대화)</h3>
+        <h3>🧠 AI 채널 스튜디오 멀티 AI 키 연동 (GPT · Gemini · Claude)</h3>
         <p class="insp-desc">
-          본인의 Gemini API 키를 입력하면 브라우저 로컬 저장소(<code>localStorage</code>)에만 안전하게 저장되며, 티어에 따라
-          <strong>gemini-2.5-flash-lite</strong>(무료/라이트) · <strong>gemini-2.5-flash</strong>(풀구독)로 자동 라우팅됩니다.
+          캐릭터의 모든 답변은 <strong>AI 채널 스튜디오 엔진</strong>(자동 라우팅 · 3대 AI 위원회 합의)을 통해 생성됩니다.
+          키를 비워둬도 내장 멀티 AI 비주얼 엔진으로 100% 작동하며, 무료·개인 키를 넣으면 브라우저 로컬(<code>localStorage</code>)에만 저장되어 실시간 호출됩니다.
         </p>
-        <div class="api-input-row">
-          <input type="password" id="geminiKeyInput" placeholder="AIzaSy... (미입력 시 내장 로컬 대화 엔진 동작)" />
-          <button class="btn-dark" onclick="saveApiKey()">저장</button>
-          <button class="btn-outline" onclick="clearApiKey()">해제</button>
+        <div class="multi-key-grid">
+          <input type="password" id="geminiKeyInput" placeholder="🔵 Google Gemini 무료 키 (AIzaSy...)" />
+          <input type="password" id="openaiKeyInput" placeholder="🟢 OpenAI ChatGPT 키 (sk-... · 선택)" />
+          <input type="password" id="claudeKeyInput" placeholder="🟠 Anthropic Claude 키 (sk-ant-... · 선택)" />
+          <input type="password" id="openrouterKeyInput" placeholder="🌐 OpenRouter 무료/통합 키 (sk-or-... · 선택)" />
         </div>
-        <div class="api-status-line" id="apiStatusLine">현재 상태: 내장 로컬 대화 엔진 활성</div>
+        <div class="api-input-row" style="margin-top:8px;">
+          <button class="btn-dark" style="flex:1;padding:9px;" onclick="saveApiKey()">멀티 키 저장</button>
+          <button class="btn-outline" style="padding:9px 12px;" onclick="clearApiKey()">전체 해제</button>
+          <a class="btn-outline" style="padding:9px 11px;text-decoration:none;display:inline-flex;align-items:center;" href="https://animated-stroopwafel-fea765.netlify.app/" target="_blank" rel="noopener">↗ 스튜디오</a>
+        </div>
+        <div class="api-status-line" id="apiStatusLine">현재 상태: AI 채널 스튜디오 내장 멀티 엔진 활성</div>
       </div>
 
       <!-- Live State Machine Metrics -->
@@ -381,6 +397,8 @@
     </aside>
   </div>
 
+  <script src="./aiRouterEngine.js"></script>
+  <script src="./studioBridge.js"></script>
   <script src="./localBrain.js"></script>
   <!-- Official Live2D Cubism 4 Core + PixiJS 6 + pixi-live2d-display -->
   <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>

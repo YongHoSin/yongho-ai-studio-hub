@@ -1101,6 +1101,9 @@ function maskKey(k) {
 
 function buildStatePayload(db) {
   const key = getApiKey();
+  const connectedProviders = window.StudioChatBridge ? window.StudioChatBridge.getActiveKeySummary() : (key ? ['Gemini'] : []);
+  const studioBrainMode = window.StudioChatBridge ? window.StudioChatBridge.getMode() : 'auto';
+  const hasAnyLive = connectedProviders.length > 0;
   return {
     user: db.user,
     characters: CHARACTERS,
@@ -1108,10 +1111,12 @@ function buildStatePayload(db) {
     matches: db.matches,
     pendingPushCount: db.pendingPushes.filter(p => !p.delivered).length,
     guardrailLogs: db.guardrailLogs.slice(-14),
-    aiMode: key ? 'live_gemini' : 'local_smart',
-    hasApiKey: !!key,
-    maskedApiKey: key ? maskKey(key) : '',
-    activeModel: getActiveModel(db.user.tier)
+    aiMode: hasAnyLive ? 'live_gemini' : 'local_smart',
+    hasApiKey: hasAnyLive,
+    maskedApiKey: key ? maskKey(key) : (connectedProviders.join(', ') || ''),
+    connectedProviders,
+    studioBrainMode,
+    activeModel: hasAnyLive ? `${connectedProviders.join('+')} (${studioBrainMode})` : `AI 채널 스튜디오 (${studioBrainMode})`
   };
 }
 
@@ -1200,14 +1205,41 @@ async function localApi(path, method = 'GET', body = null) {
   }
 
   if (path === '/api/settings') {
-    if (body && typeof body.geminiApiKey === 'string') {
+    if (body && body.studioKeys && window.StudioChatBridge) {
+      const saved = window.StudioChatBridge.saveMergedKeys(body.studioKeys);
+      const activeList = window.StudioChatBridge.getActiveKeySummary();
+      db.guardrailLogs.push({
+        time: getNowHHMM(),
+        type: 'STUDIO_KEYS',
+        detail: activeList.length > 0
+          ? `AI 채널 스튜디오 멀티 키 연결 완료 (${activeList.join(', ')})`
+          : '멀티 API 키 전체 해제 → 내장 AI 채널 스튜디오 엔진 전환'
+      });
+      saveDb(db);
+    } else if (body && typeof body.geminiApiKey === 'string') {
       setApiKey(body.geminiApiKey);
+      if (window.StudioChatBridge) {
+        const cur = window.StudioChatBridge.getMergedKeys();
+        window.StudioChatBridge.saveMergedKeys({ ...cur, gemini: body.geminiApiKey });
+      }
       db.guardrailLogs.push({
         time: getNowHHMM(),
         type: 'API_CONFIG',
         detail: getApiKey() ? '구글 제미나이 API 키 브라우저 로컬 저장 완료' : 'API 키 해제 → 로컬 지능형 대화 엔진 전환'
       });
       saveDb(db);
+    }
+    return buildStatePayload(db);
+  }
+
+  if (path === '/api/studio/reveal') {
+    const ms = db.matches[body.characterId];
+    if (ms) {
+      const msg = ms.messages.find(m => m.id === body.messageId);
+      if (msg && msg.studioMeta && msg.studioMeta.isCouncil) {
+        msg.studioMeta.revealed = !msg.studioMeta.revealed;
+        saveDb(db);
+      }
     }
     return buildStatePayload(db);
   }
@@ -1342,18 +1374,36 @@ async function localApi(path, method = 'GET', body = null) {
     }
 
     let out = null;
-    let source = 'local_smart';
-    const key = getApiKey();
-    if (key) {
-      try {
-        out = await callGeminiDirect(key, getActiveModel(db.user.tier), ch, ms.messages.slice(-12), ms.memories, ms.affinityLevel, pii.masked);
-        source = 'gemini_live';
-      } catch (e) {
-        db.guardrailLogs.push({ time: getNowHHMM(), type: 'API_FALLBACK', detail: `제미나이 호출 실패(${e.message}) → 로컬 엔진 자동 전환` });
+    let source = 'studio_local';
+    if (window.StudioChatBridge) {
+      out = await window.StudioChatBridge.generateStudioPoweredReply(
+        ch,
+        ms,
+        pii.masked,
+        db.user,
+        () => generateLocalIntelligentReply(ch, ms, pii.masked, db.user)
+      );
+      source = out.source || 'studio_local';
+      if (out.studioMeta) {
+        db.guardrailLogs.push({
+          time: getNowHHMM(),
+          type: 'STUDIO_ROUTE',
+          detail: `p0=${ch.id}, brain=${out.studioMeta.providerName}(${out.studioMeta.providerTag}) → ${out.studioMeta.isCouncil ? 'Karpathy 3단계 합의' : 'AI 채널 스튜디오 연동'}`
+        });
       }
-    }
-    if (!out) {
-      out = generateLocalIntelligentReply(ch, ms, pii.masked, db.user);
+    } else {
+      const key = getApiKey();
+      if (key) {
+        try {
+          out = await callGeminiDirect(key, getActiveModel(db.user.tier), ch, ms.messages.slice(-12), ms.memories, ms.affinityLevel, pii.masked);
+          source = 'gemini_live';
+        } catch (e) {
+          db.guardrailLogs.push({ time: getNowHHMM(), type: 'API_FALLBACK', detail: `제미나이 호출 실패(${e.message}) → 로컬 엔진 자동 전환` });
+        }
+      }
+      if (!out) {
+        out = generateLocalIntelligentReply(ch, ms, pii.masked, db.user);
+      }
     }
 
     const intentForEmo = classifyIntent(pii.masked);
@@ -1377,7 +1427,8 @@ async function localApi(path, method = 'GET', body = null) {
       innerThought: out.innerThought,
       thoughtUnlocked: false,
       timestamp: getNowHHMM(),
-      modelUsed: source === 'gemini_live' ? getActiveModel(db.user.tier) : '로컬 지능 엔진',
+      modelUsed: out.modelUsed || (source === 'gemini_live' ? getActiveModel(db.user.tier) : '로컬 지능 엔진'),
+      studioMeta: out.studioMeta || null,
       kind: 'normal',
       emotion: ms.currentEmotion
     });
