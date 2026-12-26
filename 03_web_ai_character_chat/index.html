@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>먼 곳의 친구 — AI 캐릭터챗 웹 체험판</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Floating Toggle Button for Inspector Panel (Default: Phone Only) -->
+  <button id="inspectorToggleBtn" class="inspector-fab" onclick="toggleInspectorPanel()" title="관리자 · AI 설정 패널 열기/닫기">
+    <span class="fab-ico" id="inspectorToggleIcon">⚙️</span>
+    <span id="inspectorToggleLabel">관리자 패널</span>
+  </button>
+
+  <div class="workspace" id="workspaceRoot">
+    <!-- ==================== MOBILE PHONE APP FRAME ==================== -->
+    <div class="phone-shell">
+      <div class="phone-notch">
+        <span class="status-time" id="statusTime">22:14</span>
+        <div class="dynamic-island"></div>
+        <div class="status-right">
+          <span class="ai-mode-dot" id="aiModeDot" title="AI 연동 상태"></span>
+          <span>5G</span>
+        </div>
+      </div>
+
+      <!-- OS Push Notification Banner (Delayed Proactive Message) -->
+      <div class="os-push-banner hidden" id="osPushBanner" onclick="openPushCharacter()">
+        <img id="pushAvatar" src="./seoyun.jpg" alt="avatar" />
+        <div class="push-body">
+          <div class="push-top">
+            <strong id="pushName">서윤</strong>
+            <span>방금 전 · 선톡</span>
+          </div>
+          <p id="pushText">안녕! 방금 매칭됐네 :)</p>
+        </div>
+      </div>
+
+      <!-- Main Screen Container -->
+      <main class="phone-screen">
+        <!-- TAB 1: SWIPE ONBOARDING -->
+        <section id="tab-swipe" class="tab-view active">
+          <div class="top-header">
+            <div>
+              <div class="brand-sub">거절 없는 100% 매칭 · 먼 곳의 친구</div>
+              <h1 class="brand-title">오늘의 소개팅 카드</h1>
+            </div>
+            <div class="header-badges">
+              <button class="live2d-jump-btn" id="globalLive2dBtn" onclick="toggleGlobalLive2DMode()" title="모든 캐릭터를 공식 Live2D 모델 모드로 전환">✨ 전원 Live2D</button>
+              <span class="pill-gem" id="topGems">💎 50</span>
+            </div>
+          </div>
+
+          <div class="ai-disclosure">
+            <span>🤖 AI 기본법 고지: 모든 캐릭터는 생성형 AI 가상 친구입니다.</span>
+          </div>
+
+          <div id="swipeDeckContainer" class="swipe-deck"></div>
+        </section>
+
+        <!-- TAB 2: CHAT LIST & ACTIVE CHAT ROOM -->
+        <section id="tab-chat" class="tab-view">
+          <!-- Chat List Subview -->
+          <div id="chatListView" class="subview active">
+            <div class="top-header">
+              <div>
+                <div class="brand-sub">매칭된 친구 &amp; 선톡 알림</div>
+                <h1 class="brand-title">채팅</h1>
+              </div>
+              <span class="pill-turn" id="chatListTurns">남은 턴 5</span>
+            </div>
+            <div id="chatRoomList" class="chat-list"></div>
+          </div>
+
+          <!-- Active Chat Room Subview -->
+          <div id="chatRoomView" class="subview">
+            <div class="chat-room-header">
+              <button class="icon-btn" onclick="backToChatList()">←</button>
+              <img id="roomAvatar" class="room-avatar" src="./seoyun.jpg" alt="" />
+              <div class="room-meta">
+                <div class="room-name-row">
+                  <strong id="roomName">서윤</strong>
+                  <span class="affinity-badge" id="roomAffinity">♥ Lv.1</span>
+                </div>
+                <div class="room-sub" id="roomSub">부산 광안리 · AI 가상 친구</div>
+              </div>
+              <div class="room-quick-actions">
+                <button class="mini-pill-btn live-toggle-btn active" id="liveStageToggleBtn" onclick="toggleLiveStage()" title="라이브 캐릭터 뷰 켜기/끄기">✨ 라이브</button>
+                <button class="mini-pill-btn" onclick="sendVoiceNoteToRoom()" title="녹음 음성 메시지 받기">🎙️</button>
+                <button class="mini-pill-btn" onclick="triggerMiniScenario()" title="주간 미니 사건 발생">🎭</button>
+                <button class="mini-pill-btn" onclick="openMorningCallFromRoom()" title="모닝콜 수신 테스트">📞</button>
+              </div>
+            </div>
+
+            <!-- Character Live Stage (Official Live2D Cubism 4 / Multi-Expression HD Artwork + Prop Motions) -->
+            <div id="chatLiveStage" class="live-stage" onclick="pokeLiveCharacter()">
+              <div class="live-stage-inner">
+                <img id="liveStageImg" class="l2d-fallback-img stage-face-img" src="./seoyun.jpg" alt="live character" />
+                <div id="liveStageCanvasWrap" class="l2d-stage-wrap"></div>
+                <div class="live-particles" id="liveParticles"></div>
+              </div>
+              <div class="live-hud-top">
+                <button class="live-pill live-mode-switch-btn" id="liveStageModePill" onclick="event.stopPropagation(); toggleGlobalLive2DMode()" title="원화 모드 ↔ 공식 Live2D 모드 전환">✨ 원화 · Live2D 전환</button>
+                <span class="emotion-pill emo-neutral" id="liveEmotionPill">🙂 차분함 · Lv.1</span>
+                <span class="live-voice-ind hidden" id="liveVoiceInd">🔊 발화 중</span>
+              </div>
+              <button id="propActionBtn" class="prop-action-btn" onclick="event.stopPropagation(); triggerPropMotion(false)" title="캐릭터 소품·직업 전용 모션 실행">☕ 라떼 건네기</button>
+              <div class="live-reaction-bubble hidden" id="liveReactionBubble"></div>
+            </div>
+
+            <div class="chat-messages" id="chatMessages"></div>
+
+            <!-- Immersive Away Bar (NO cold payment popup!) -->
+            <div id="awayActionBar" class="away-bar hidden">
+              <div class="away-bar-text" id="awayBarText">서윤님이 잠시 자리를 비웠어요 (읽음)</div>
+              <div class="away-bar-btns">
+                <button class="btn-ad" onclick="watchRewardedAd()">▶ 광고 보고 바로 부르기 (+3턴)</button>
+                <button class="btn-pass" onclick="switchTab('my')">월 3,900원 패스</button>
+              </div>
+            </div>
+
+            <!-- Normal Input Bar -->
+            <form id="chatForm" class="chat-input-bar" onsubmit="sendChatMessage(event)">
+              <input id="chatInput" type="text" placeholder="편하게 오늘 있었던 일을 말해봐..." autocomplete="off" />
+              <button type="submit" id="chatSendBtn">전송</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- TAB 3: LIFESTYLE VOICE HUB (BLUE ARCHIVE STYLE VOICE PACKS) -->
+        <section id="tab-morning" class="tab-view">
+          <div class="top-header">
+            <div>
+              <div class="brand-sub">블루아카이브 보이스팩 참고 · 생활 밀착 녹음</div>
+              <h1 class="brand-title">보이스 · 모닝콜 · 타이머</h1>
+            </div>
+            <span class="pill-tier" id="morningVoiceBadge">단방향 TTS</span>
+          </div>
+          <div class="voice-char-tabs" id="voiceCharTabs"></div>
+          <div id="morningCallList" class="morning-list"></div>
+        </section>
+
+        <!-- TAB 4: SUBSCRIPTION / MY / PRIVACY -->
+        <section id="tab-my" class="tab-view">
+          <div class="top-header">
+            <div>
+              <div class="brand-sub">3단 LTV 사다리 · 개인정보 통제</div>
+              <h1 class="brand-title">구독 &amp; MY</h1>
+            </div>
+            <span class="pill-gem" id="myGems">💎 50</span>
+          </div>
+
+          <div class="plan-section">
+            <h3 class="sec-h3">요금제 전환 (실시간 모델 라우팅 체험)</h3>
+            <div class="plan-grid">
+              <div class="plan-card" id="plan-free" onclick="selectTier('free')">
+                <div class="plan-head">
+                  <strong>무료 (Free)</strong>
+                  <span>0원</span>
+                </div>
+                <p>Flash-Lite · 데모 5턴 · 읽음/부재 연출 · 단방향 TTS</p>
+              </div>
+              <div class="plan-card" id="plan-light" onclick="selectTier('light')">
+                <div class="plan-head">
+                  <strong>광고 제거 라이트 패스</strong>
+                  <span class="price-accent">월 3,900원</span>
+                </div>
+                <p>광고 제거 · 턴 대폭 확대(30턴) · +30잼 · Flash-Lite</p>
+              </div>
+              <div class="plan-card" id="plan-full" onclick="selectTier('full')">
+                <div class="plan-head">
+                  <strong>풀 구독 (Full)</strong>
+                  <span class="price-pro">월 9,900원</span>
+                </div>
+                <p><strong>Gemini 2.5 Flash</strong> · 무제한 턴 · 장기기억 · 실시간 음성 모닝콜 · +100잼</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="privacy-section">
+            <div class="sec-row">
+              <h3 class="sec-h3">저장된 장기 기억 (잊힐 권리)</h3>
+              <button class="text-danger-btn" onclick="deleteMemory('', 'all')">전체 영구 삭제</button>
+            </div>
+            <div id="myMemoryList" class="memory-list"></div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Navigation Bar -->
+      <nav class="bottom-nav">
+        <button class="nav-btn active" data-tab="swipe" onclick="switchTab('swipe')">
+          <span class="nav-ico">💘</span><span>소개팅</span>
+        </button>
+        <button class="nav-btn" data-tab="chat" onclick="switchTab('chat')">
+          <span class="nav-ico">💬</span><span>채팅</span>
+          <span class="nav-badge hidden" id="navUnreadBadge">0</span>
+        </button>
+        <button class="nav-btn" data-tab="morning" onclick="switchTab('morning')">
+          <span class="nav-ico">🎙️</span><span>보이스</span>
+        </button>
+        <button class="nav-btn" data-tab="my" onclick="switchTab('my')">
+          <span class="nav-ico">✨</span><span>구독/MY</span>
+        </button>
+      </nav>
+
+      <!-- Match Celebration + SNS Share Card Modal -->
+      <div id="matchModal" class="overlay-modal hidden">
+        <div class="match-card">
+          <div class="match-spark">✨ 100% 매칭 성공! ✨</div>
+          <img id="matchAvatar" src="./seoyun.jpg" alt="" />
+          <h2 id="matchTitle">서윤님과 연결되었어요</h2>
+          <p id="matchDesc">거절 불안 없는 첫 만남! 약 <strong id="matchDelaySec">4</strong>초 뒤 서윤님이 먼저 선톡을 보냅니다.</p>
+          <div class="share-preview" id="sharePreviewBox">
+            <span class="share-tag">인스타 스토리 공유용 궁합 카드</span>
+            <p id="shareQuote">“내 일상에 스며든 먼 곳의 친구 · 궁합 96%”</p>
+          </div>
+          <div class="match-actions">
+            <button class="btn-primary" onclick="closeMatchModal(true)">채팅방에서 선톡 기다리기</button>
+            <button class="btn-ghost" onclick="closeMatchModal(false)">다른 친구 더 보기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lifestyle Voice Timer & Sleep Player Overlay -->
+      <div id="voiceTimerOverlay" class="call-overlay hidden">
+        <div class="call-top">
+          <span class="call-badge" id="vtCategoryBadge">🍜 3분 컵라면 타이머</span>
+          <div class="call-time" id="vtTitle">서윤의 3분 컵라면 타이머</div>
+        </div>
+        <div class="call-avatar-wrap">
+          <div class="pulse-ring"></div>
+          <img id="vtAvatar" src="./seoyun.jpg" alt="" />
+        </div>
+        <div class="timer-clock" id="vtClock">03:00</div>
+        <div class="timer-mode-toggle" id="vtModeRow">
+          <button class="vt-chip active" id="vtFastBtn" onclick="setTimerSpeed(true)">⚡ 데모 12초 체험</button>
+          <button class="vt-chip" id="vtRealBtn" onclick="setTimerSpeed(false)">⏱️ 실제 시간 (3분)</button>
+        </div>
+        <div class="call-subtitle" id="vtScriptBox">
+          <div class="wave-bars">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <p id="vtScriptText">타이머를 시작하면 캐릭터가 중간중간 말을 걸어줘요!</p>
+        </div>
+        <div class="call-controls">
+          <button class="call-btn decline" onclick="closeVoiceTimer()">✕<small>닫기</small></button>
+          <button class="call-btn accept" id="vtPlayBtn" onclick="startVoiceTimer()">▶<small>시작</small></button>
+        </div>
+      </div>
+
+      <!-- Fullscreen Incoming Morning Call Overlay -->
+      <div id="callOverlay" class="call-overlay hidden">
+        <div class="call-top">
+          <span class="call-badge" id="callVoiceMode">사전 생성 단방향 TTS 알람</span>
+          <div class="call-time" id="callStatusText">예약된 AI 모닝콜 수신 중...</div>
+        </div>
+        <div class="call-avatar-wrap">
+          <div class="pulse-ring"></div>
+          <img id="callAvatar" src="./seoyun.jpg" alt="" />
+        </div>
+        <h2 id="callName">서윤</h2>
+        <div class="call-subtitle hidden" id="callSubtitleBox">
+          <div class="wave-bars">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <p id="callScriptText"></p>
+        </div>
+        <div class="call-controls" id="callIncomingBtns">
+          <button class="call-btn decline" onclick="endMorningCall(false)">✕<small>거절</small></button>
+          <button class="call-btn accept" onclick="acceptMorningCall()">📞<small>받기</small></button>
+        </div>
+        <div class="call-controls hidden" id="callActiveBtns">
+          <button class="call-btn decline" onclick="endMorningCall(true)">📵<small>통화 종료</small></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== RIGHT SIDE: COLLAPSIBLE AI INSPECTOR ==================== -->
+    <aside class="inspector-panel panel-collapsed" id="inspectorPanel">
+      <div class="inspector-head">
+        <div>
+          <span class="insp-eyebrow">LOCAL AI ENGINE &amp; STATE INSPECTOR</span>
+          <h2>실시간 AI 연동 · 상태 머신 인스펙터</h2>
+        </div>
+        <div class="insp-head-right">
+          <span class="mode-pill" id="inspModePill">DEMO MODE</span>
+          <button class="insp-close-btn" onclick="toggleInspectorPanel(false)" title="패널 닫기">✕</button>
+        </div>
+      </div>
+
+      <!-- Gemini API Key Setup -->
+      <div class="insp-card">
+        <h3>🔑 Google Gemini API 키 연결 (실제 AI 자유 대화)</h3>
+        <p class="insp-desc">
+          본인의 Gemini API 키를 입력하면 브라우저 로컬 저장소(<code>localStorage</code>)에만 안전하게 저장되며, 티어에 따라
+          <strong>gemini-2.5-flash-lite</strong>(무료/라이트) · <strong>gemini-2.5-flash</strong>(풀구독)로 자동 라우팅됩니다.
+        </p>
+        <div class="api-input-row">
+          <input type="password" id="geminiKeyInput" placeholder="AIzaSy... (미입력 시 내장 로컬 대화 엔진 동작)" />
+          <button class="btn-dark" onclick="saveApiKey()">저장</button>
+          <button class="btn-outline" onclick="clearApiKey()">해제</button>
+        </div>
+        <div class="api-status-line" id="apiStatusLine">현재 상태: 내장 로컬 대화 엔진 활성</div>
+      </div>
+
+      <!-- Live State Machine Metrics -->
+      <div class="insp-card">
+        <h3>⚙️ 실시간 상태 머신 &amp; 모델 라우팅</h3>
+        <div class="metric-grid">
+          <div class="metric-box">
+            <span>구독 티어</span>
+            <strong id="mTier">FREE</strong>
+          </div>
+          <div class="metric-box">
+            <span>라우팅 모델</span>
+            <strong id="mModel">gemini-2.5-flash-lite</strong>
+          </div>
+          <div class="metric-box">
+            <span>남은 턴 / 잼</span>
+            <strong id="mTurnsGems">5턴 · 50잼</strong>
+          </div>
+          <div class="metric-box">
+            <span>지연 선톡 큐</span>
+            <strong id="mQueue">0건 대기</strong>
+          </div>
+          <div class="metric-box" style="grid-column: span 2; background:#EEF2FF; border-color:#C7D2FE;">
+            <span>라이브2D 렌더 엔진 상태</span>
+            <strong>전 캐릭터 공식 Live2D Cubism 4 (Haru·Hiyori·Natori·Mao·Wanko) ↔ 표정 원화 실시간 전환</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Natural Voice Engine & GPT-SoVITS/MP3 Custom Slot -->
+      <div class="insp-card">
+        <h3>🎙️ 고자연 보이스 엔진 (신경망 TTS · 성우 MP3 연결)</h3>
+        <p class="insp-desc">
+          지문 정제·호흡 분할·배경 ASMR 믹싱과 신경망 음성 자동 선별이 적용됩니다.
+          Gemini API 키 저장 시 <strong>24kHz 성우 TTS</strong>로, 또는 <strong>GPT-SoVITS · CosyVoice</strong>로 뽑은 MP3/WAV 파일을 직접 올려 즉시 테스트할 수 있습니다.
+        </p>
+        <div class="voice-setting-row">
+          <select id="voiceSelectDropdown" onchange="onVoicePrefChanged()">
+            <option value="auto">자동 최적 신경망 음성 (권장)</option>
+          </select>
+          <button class="btn-dark" onclick="previewNaturalVoice()">🔊 미리듣기</button>
+        </div>
+        <div class="voice-toggle-row">
+          <label><input type="checkbox" id="chkGeminiTts" checked onchange="onVoicePrefChanged()" /> Gemini 성우 TTS 우선</label>
+          <label><input type="checkbox" id="chkAsmrBg" checked onchange="onVoicePrefChanged()" /> 배경 ASMR 믹싱</label>
+        </div>
+        <div class="voice-upload-row">
+          <label class="voice-file-label" for="customVoiceFile">📂 GPT-SoVITS / MP3 보이스 연결</label>
+          <input type="file" id="customVoiceFile" accept="audio/*" style="display:none" onchange="onCustomVoiceUploaded(event)" />
+          <button class="btn-outline" onclick="clearCurrentCustomVoice()">해제</button>
+        </div>
+        <div class="api-status-line" id="voiceStatusLine">보이스 엔진: 초기화 중...</div>
+      </div>
+
+      <!-- Quick Evaluator Demo Controls -->
+      <div class="insp-card">
+        <h3>🎬 심사·발표용 원클릭 시연 트리거</h3>
+        <div class="demo-btn-grid">
+          <button class="btn-chip" onclick="triggerProactiveNow()">⚡ 지금 선톡 보내기</button>
+          <button class="btn-chip" onclick="sendVoiceNoteToRoom()">🎙️ 녹음 보이스 노트</button>
+          <button class="btn-chip" onclick="openQuickRamenTimer()">🍜 컵라면 타이머</button>
+          <button class="btn-chip" onclick="triggerMiniScenario()">🎭 주간 미니 사건</button>
+          <button class="btn-chip" onclick="testNegativeEmotion()">😠 부정 표정 테스트</button>
+          <button class="btn-chip" onclick="testAffinityBoost()">🥰 친밀도 +1단계</button>
+          <button class="btn-chip" onclick="testPiiMasking()">🛡️ PII 마스킹 테스트</button>
+          <button class="btn-chip danger" onclick="testCrisisSafety()">🚨 위기발화(109) 테스트</button>
+          <button class="btn-chip" onclick="resetAllData()">🔄 전체 DB 초기화</button>
+        </div>
+      </div>
+
+      <!-- Guardrail & Backend Event Log -->
+      <div class="insp-card log-card">
+        <h3>📋 로컬 엔진 · 보안 · 상태 전이 실시간 로그</h3>
+        <div id="guardrailLogList" class="log-list"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="./localBrain.js"></script>
+  <!-- Official Live2D Cubism 4 Core + PixiJS 6 + pixi-live2d-display -->
+  <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pixi.js@6.5.10/dist/browser/pixi.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js"></script>
+  <script src="./propMotions.js"></script>
+  <script src="./voiceEngine.js"></script>
+  <script src="./live2dMotion.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
