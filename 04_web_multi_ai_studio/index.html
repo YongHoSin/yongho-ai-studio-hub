@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 채널 스튜디오 — ChatGPT · Gemini · Claude 비주얼 멀티 채널</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== LEFT SIDEBAR: AI CHANNELS ==================== -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-box">
+        <div class="brand-logo">✦</div>
+        <div>
+          <div class="brand-name">AI 채널 스튜디오</div>
+          <div class="brand-sub">질문 맞춤형 3대 AI 비주얼 허브</div>
+        </div>
+        <button class="mobile-close-btn" onclick="toggleSidebar(false)" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="sidebar-section-label">대화 채널 선택</div>
+      <nav class="channel-nav" id="channelNav">
+        <button class="ch-btn active" data-channel="council" onclick="selectChannel('council')">
+          <span class="ch-ico ch-council">🏛️</span>
+          <span class="ch-meta">
+            <strong>LLM 위원회 (익명 채점)</strong>
+            <small>Karpathy 3단계 · 피어리뷰 · 의장 종합</small>
+          </span>
+        </button>
+
+        <button class="ch-btn" data-channel="relay" onclick="selectChannel('relay')">
+          <span class="ch-ico ch-relay">🔄</span>
+          <span class="ch-meta">
+            <strong>AI 자율 릴레이 토론</strong>
+            <small>악마의 대변인 반론 · 바통 질문</small>
+          </span>
+        </button>
+
+        <button class="ch-btn" data-channel="auto" onclick="selectChannel('auto')">
+          <span class="ch-ico ch-auto">⚡</span>
+          <span class="ch-meta">
+            <strong>스마트 자동 추천</strong>
+            <small>질문 성격 분석 → 최적 AI 자동 배정</small>
+          </span>
+        </button>
+
+        <button class="ch-btn" data-channel="arena" onclick="selectChannel('arena')">
+          <span class="ch-ico ch-arena">⚔️</span>
+          <span class="ch-meta">
+            <strong>3대 AI 동시 비교</strong>
+            <small>GPT · Gemini · Claude 한눈에 비교</small>
+          </span>
+        </button>
+
+        <div class="sidebar-divider"></div>
+
+        <button class="ch-btn" data-channel="chatgpt" onclick="selectChannel('chatgpt')">
+          <span class="ch-ico ch-gpt">G</span>
+          <span class="ch-meta">
+            <strong>ChatGPT 채널</strong>
+            <small>실행 플랜 · 체크리스트 · 아이디어</small>
+          </span>
+        </button>
+
+        <button class="ch-btn" data-channel="gemini" onclick="selectChannel('gemini')">
+          <span class="ch-ico ch-gemini">✦</span>
+          <span class="ch-meta">
+            <strong>Gemini 채널</strong>
+            <small>최신 트렌드 · 비교표 · 지표 차트</small>
+          </span>
+        </button>
+
+        <button class="ch-btn" data-channel="claude" onclick="selectChannel('claude')">
+          <span class="ch-ico ch-claude">A</span>
+          <span class="ch-meta">
+            <strong>Claude 채널</strong>
+            <small>스토리 · 글쓰기 · 심층 논리 코칭</small>
+          </span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="live-status-card" id="liveStatusCard">
+          <div class="status-dot-row">
+            <span class="status-dot" id="apiLiveDot"></span>
+            <strong id="apiLiveLabel">내장 비주얼 AI 모드</strong>
+          </div>
+          <p id="apiLiveSub">무료 API 키 연동 시 실제 라이브 응답 전환</p>
+        </div>
+        <div class="sidebar-footer-btns">
+          <button class="side-action-btn" onclick="openApiModal()">🔑 무료 API 키 설정</button>
+          <button class="side-action-btn ghost" onclick="clearCurrentChannel()">🗑️ 대화 비우기</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN STAGE ==================== -->
+    <div class="main-stage">
+      <header class="stage-header">
+        <div class="header-left">
+          <button class="mobile-menu-btn" onclick="toggleSidebar(true)" aria-label="채널 메뉴">☰</button>
+          <div class="active-ch-badge" id="headerBadge">⚡</div>
+          <div>
+            <h1 id="headerTitle">스마트 자동 추천 채널</h1>
+            <p id="headerDesc">질문을 입력하면 실행·기획은 ChatGPT, 분석·비교는 Gemini, 스토리·글쓰기는 Claude가 자동 응답합니다.</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="quick-mode-pills">
+            <button class="mode-pill-sm active" id="pillCouncil" onclick="selectChannel('council')">🏛️ 위원회</button>
+            <button class="mode-pill-sm" id="pillRelay" onclick="selectChannel('relay')">🔄 자율 토론</button>
+            <button class="mode-pill-sm" id="pillAuto" onclick="selectChannel('auto')">⚡ 자동</button>
+            <button class="mode-pill-sm" id="pillArena" onclick="selectChannel('arena')">⚔️ 3사 비교</button>
+          </div>
+          <button class="header-api-btn" onclick="openApiModal()">🔑 API 연동</button>
+        </div>
+      </header>
+
+      <!-- Conversation Feed -->
+      <main class="chat-feed" id="chatFeed"></main>
+
+      <!-- Composer -->
+      <footer class="composer-wrap">
+        <div class="quick-prompts" id="quickPrompts">
+          <button class="qp-chip" onclick="useQuickPrompt('AI 캐릭터챗 서비스로 초기 유저 모으고 수익화하는 최적 전략 검증해줘')">🏛️ 수익화 위원회 심사</button>
+          <button class="qp-chip" onclick="useQuickPrompt('2026 취준생이 지금 당장 집중해야 할 취업 전략과 AI 포트폴리오')">📊 취준 전략 심사</button>
+          <button class="qp-chip" onclick="useQuickPrompt('명일방주 엔드필드 공장 설비와 캐릭터 매력 중 뭐가 더 중요할까?')">⚙️ 엔드필드 반론 토론</button>
+          <button class="qp-chip" onclick="useQuickPrompt('판타지 모험가 세계관 웹소설·게임 흥행 스토리 공식 만들어줘')">✍️ 판타지 스토리</button>
+          <button class="qp-chip" onclick="useQuickPrompt('ChatGPT, Gemini, Claude 무료 버전 활용법 한눈에 비교해줘')">⚔️ 3대 AI 무료 비교</button>
+        </div>
+        <form class="composer-form" id="composerForm" onsubmit="handleSubmit(event)">
+          <textarea id="promptInput" rows="1" placeholder="무엇이든 물어보세요! 질문 성격에 맞춰 GPT·Gemini·Claude가 비주얼 카드로 답합니다..." onkeydown="handleInputKeydown(event)"></textarea>
+          <button type="submit" class="send-btn" id="sendBtn">전송 ↑</button>
+        </form>
+        <div class="composer-note">
+          각 답변 하단에서 <strong>공식 무료 웹(ChatGPT · Gemini · Claude)</strong>으로 질문을 그대로 이어 물을 수 있습니다.
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ==================== FREE API KEY MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="apiModal" onclick="if(event.target===this) closeApiModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="modal-eyebrow">CLIENT-SIDE ONLY · LOCALSTORAGE</span>
+          <h2>🔑 무료 · 개인 API 키 연동 (선택 사항)</h2>
+        </div>
+        <button class="modal-close" onclick="closeApiModal()">✕</button>
+      </div>
+      <p class="modal-desc">
+        키를 입력하지 않아도 <strong>내장 비주얼 AI 엔진</strong>으로 즉시 체험할 수 있습니다.
+        본인 키를 입력하면 이 브라우저의 <code>localStorage</code>에만 안전하게 저장되며, 실제 라이브 AI가 비주얼 카드 데이터를 직접 생성합니다.
+      </p>
+
+      <div class="api-field">
+        <label>🔵 Google Gemini 무료 API 키 <span class="tag-free">무료 티어 추천</span></label>
+        <input type="password" id="inpGeminiKey" placeholder="AIzaSy... (Google AI Studio 무료 발급)" />
+        <small>Gemini 채널은 물론, 다른 채널 키가 없을 때 구조화 비주얼 응답 엔진으로도 활용됩니다.</small>
+      </div>
+
+      <div class="api-field">
+        <label>🟢 OpenAI (ChatGPT) API 키 <span class="tag-opt">선택</span></label>
+        <input type="password" id="inpOpenAiKey" placeholder="sk-... (gpt-4o-mini 연동)" />
+      </div>
+
+      <div class="api-field">
+        <label>🟠 Anthropic (Claude) API 키 <span class="tag-opt">선택</span></label>
+        <input type="password" id="inpClaudeKey" placeholder="sk-ant-... (claude-3-5-haiku / sonnet 연동)" />
+      </div>
+
+      <div class="api-field">
+        <label>🌐 OpenRouter 무료 모델 키 <span class="tag-free">무료 모델군</span></label>
+        <input type="password" id="inpOpenRouterKey" placeholder="sk-or-v1-... (무료 오픈·멀티 모델 지원)" />
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-outline" onclick="clearAllKeys()">전체 키 삭제</button>
+        <button class="btn-primary" onclick="saveAllKeys()">저장하고 적용</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toastEl">복사되었습니다!</div>
+
+  <script src="./aiRouterEngine.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
