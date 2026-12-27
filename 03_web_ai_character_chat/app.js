@@ -31,65 +31,47 @@ function renderStudioBrainBar() {
   });
 }
 
-function toggleStudioDrawer(msgId) {
-  expandedStudioCards[msgId] = !expandedStudioCards[msgId];
-  renderChatRoom();
+function renderInspectorStudioTrace() {
+  const el = document.getElementById('inspStudioTrace');
+  if (!el || !appState || !appState.matches) return;
+  const targetId = getTargetCharId();
+  const ms = appState.matches[targetId];
+  const msgs = (ms && ms.messages) || [];
+  const lastStudioMsg = [...msgs].reverse().find(m => m.sender === 'ai' && m.studioMeta);
+  if (!lastStudioMsg) {
+    el.innerHTML = '<span style="color:#64748B;font-size:11.5px;">캐릭터와 대화를 나누면 뒤에서 어떤 AI 브레인(GPT·Gemini·Claude·위원회)이 답변을 도출했는지 이곳에 실시간 표시됩니다.</span>';
+    return;
+  }
+  const sm = lastStudioMsg.studioMeta;
+  let bodyHtml = '';
+  if (sm.isCouncil) {
+    const reviewRows = (sm.peerReviews || []).map(r => {
+      const who = sm.revealed ? `${r.anonLabel} → ${r.provider.toUpperCase()}` : r.anonLabel;
+      return `<div class="sd-peer-row"><strong>${r.rank}위 · ${escapeHtml(who)} (${r.total}점)</strong><span>${escapeHtml(r.critique)}</span></div>`;
+    }).join('');
+    const devilRows = (sm.devilAttacks || []).map(d => `<li>${escapeHtml(d)}</li>`).join('');
+    bodyHtml = `<div class="sd-reason">${sm.providerIcon} ${escapeHtml(sm.chairmanTitle || '')} (수렴도 ${sm.convergencePct || 89}%)</div><div class="sd-section-title">📊 익명 A/B/C 피어리뷰 <button type="button" class="sd-reveal-btn" onclick="revealCouncilInChat('${targetId}','${lastStudioMsg.id}')">${sm.revealed ? '🙈 숨기기' : '👁️ 정체 공개'}</button></div><div class="sd-peer-list">${reviewRows}</div><div class="sd-devil-box"><strong>🔥 악마의 대변인 (내부 반론 검증)</strong><ul>${devilRows}</ul></div>`;
+  } else {
+    const parts = [`<div class="sd-reason">${sm.providerIcon} ${escapeHtml(sm.providerName)} (${escapeHtml(sm.providerTag)}) · ${escapeHtml(sm.liveLabel || '')}</div>`];
+    parts.push(`<div class="sd-summary">${escapeHtml(sm.routeReason || '')}</div>`);
+    if (sm.kpis && sm.kpis.length) {
+      parts.push(`<div class="sd-kpi-row">${sm.kpis.map(k => `<div class="sd-kpi"><span>${escapeHtml(k.label)}</span><strong>${escapeHtml(k.value)}</strong></div>`).join('')}</div>`);
+    }
+    if (sm.steps && sm.steps.length) {
+      parts.push(`<div class="sd-steps">${sm.steps.slice(0, 2).map(s => `<div class="sd-step"><b>${escapeHtml(s.title)}</b><span>${escapeHtml(s.desc)}</span></div>`).join('')}</div>`);
+    }
+    if (sm.pros && sm.pros.length) {
+      parts.push(`<div class="sd-pros-risk"><div><b>✅ 핵심 방향</b> ${escapeHtml(sm.pros[0])}</div></div>`);
+    }
+    bodyHtml = parts.join('');
+  }
+  const links = sm.handoffLinks || {};
+  el.innerHTML = `<div class="studio-drawer" style="border-left-color:${sm.providerColor || '#4F46E5'}">${bodyHtml}<div class="sd-handoff-row"><a href="${links.chatgpt || 'https://chatgpt.com/'}" target="_blank" rel="noopener">🟢 GPT</a><a href="${links.gemini || 'https://gemini.google.com/app'}" target="_blank" rel="noopener">🔵 Gemini</a><a href="${links.claude || 'https://claude.ai/new'}" target="_blank" rel="noopener">🟠 Claude</a><a class="sd-studio-link" href="${sm.studioUrl || 'https://animated-stroopwafel-fea765.netlify.app/'}" target="_blank" rel="noopener">↗ 스튜디오</a></div></div>`;
 }
 
 async function revealCouncilInChat(charId, msgId) {
   appState = await api('/api/studio/reveal', 'POST', { characterId: charId, messageId: msgId });
-  expandedStudioCards[msgId] = true;
-  renderChatRoom();
-}
-
-function renderStudioDrawerHtml(charId, m) {
-  const sm = m.studioMeta;
-  if (!sm) return '';
-  const open = !!expandedStudioCards[m.id];
-  const pillLabel = sm.isCouncil
-    ? `🏛️ 3대 AI 위원회 합의서 (수렴도 ${sm.convergencePct || 89}%) ${open ? '▴' : '▾'}`
-    : `${sm.providerIcon} ${sm.providerName} 브레인 분석 (${sm.providerTag}) ${open ? '▴' : '▾'}`;
-
-  let drawerHtml = '';
-  if (open) {
-    let bodyHtml = '';
-    if (sm.isCouncil) {
-      const reviewRows = (sm.peerReviews || []).map(r => {
-        const who = sm.revealed ? `${r.anonLabel} → ${r.provider.toUpperCase()}` : r.anonLabel;
-        return `<div class="sd-peer-row"><strong>${r.rank}위 · ${escapeHtml(who)} (${r.total}점)</strong><span>${escapeHtml(r.critique)}</span></div>`;
-      }).join('');
-      const devilRows = (sm.devilAttacks || []).map(d => `<li>${escapeHtml(d)}</li>`).join('');
-      const pillarRows = (sm.pillars || []).map(p => `<div class="sd-pillar"><b>${escapeHtml(p.who)}</b> ${escapeHtml(p.text)}</div>`).join('');
-      bodyHtml = `<div class="sd-reason">${escapeHtml(sm.chairmanTitle || '')}</div><div class="sd-council-sub">${escapeHtml(sm.chairmanSummary || '')}</div><div class="sd-section-title">📊 익명 A/B/C 피어리뷰 <button type="button" class="sd-reveal-btn" onclick="revealCouncilInChat('${charId}','${m.id}')">${sm.revealed ? '🙈 모델 숨기기' : '👁️ 정체 공개'}</button></div><div class="sd-peer-list">${reviewRows}</div><div class="sd-devil-box"><strong>🔥 악마의 대변인 (아첨 방지 반론)</strong><ul>${devilRows}</ul></div><div class="sd-pillars">${pillarRows}</div>`;
-    } else {
-      const parts = [];
-      parts.push(`<div class="sd-reason">${escapeHtml(sm.routeReason || '')}</div>`);
-      if (sm.summary) parts.push(`<div class="sd-summary">${escapeHtml(sm.summary)}</div>`);
-      if (sm.highlights && sm.highlights.length) {
-        parts.push(`<ul class="sd-list">${sm.highlights.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>`);
-      }
-      if (sm.steps && sm.steps.length) {
-        parts.push(`<div class="sd-steps">${sm.steps.map(s => `<div class="sd-step"><b>${escapeHtml(s.title)}</b><span>${escapeHtml(s.desc)}</span></div>`).join('')}</div>`);
-      }
-      if (sm.checklist && sm.checklist.length) {
-        parts.push(`<ul class="sd-list">${sm.checklist.slice(0, 3).map(c => `<li>☑ ${escapeHtml(c)}</li>`).join('')}</ul>`);
-      }
-      if (sm.kpis && sm.kpis.length) {
-        parts.push(`<div class="sd-kpi-row">${sm.kpis.map(k => `<div class="sd-kpi"><span>${escapeHtml(k.label)}</span><strong>${escapeHtml(k.value)}</strong></div>`).join('')}</div>`);
-      }
-      if (sm.bars && sm.bars.length) {
-        parts.push(`<div class="sd-bars">${sm.bars.slice(0, 3).map(b => `<div class="sd-bar-item"><div class="sd-bar-head"><span>${escapeHtml(b.label)}</span><b>${b.pct}%</b></div><div class="sd-bar-track"><i style="width:${b.pct}%"></i></div></div>`).join('')}</div>`);
-      }
-      if (sm.quote) parts.push(`<blockquote class="sd-quote">${escapeHtml(sm.quote)}</blockquote>`);
-      if (sm.pros && sm.pros.length) {
-        parts.push(`<div class="sd-pros-risk"><div><b>✅ 강점</b> ${escapeHtml(sm.pros[0])}</div>${sm.risks && sm.risks[0] ? `<div><b>⚠️ 주의</b> ${escapeHtml(sm.risks[0])}</div>` : ''}</div>`);
-      }
-      bodyHtml = parts.join('');
-    }
-    const links = sm.handoffLinks || {};
-    drawerHtml = `<div class="studio-drawer" style="border-left-color:${sm.providerColor || '#4F46E5'}">${bodyHtml}<div class="sd-handoff-row"><a href="${links.chatgpt || 'https://chatgpt.com/'}" target="_blank" rel="noopener">🟢 GPT</a><a href="${links.gemini || 'https://gemini.google.com/app'}" target="_blank" rel="noopener">🔵 Gemini</a><a href="${links.claude || 'https://claude.ai/new'}" target="_blank" rel="noopener">🟠 Claude</a><a class="sd-studio-link" href="${sm.studioUrl || 'https://animated-stroopwafel-fea765.netlify.app/'}" target="_blank" rel="noopener">↗ 스튜디오</a></div></div>`;
-  }
-  return `<button type="button" class="studio-card-pill" style="border-color:${sm.providerColor || '#4F46E5'}33;color:${sm.providerColor || '#4F46E5'}" onclick="toggleStudioDrawer('${m.id}')">${pillLabel}</button>${drawerHtml}`;
+  renderInspectorStudioTrace();
 }
 
 function toggleGlobalLive2DMode() {
@@ -178,9 +160,102 @@ async function api(path, method = 'GET', body = null) {
 async function init() {
   updateClock();
   setInterval(updateClock, 15000);
+  if (window.AiAutoDiscovery) {
+    const linked = await window.AiAutoDiscovery.handleOAuthCallbackIfPresent();
+    await window.AiAutoDiscovery.scanAll();
+    if (linked) {
+      setTimeout(() => openAiDiscoveryModal(), 350);
+    }
+  }
   appState = await api('/api/bootstrap');
   renderAll();
   setInterval(pollDelayedQueue, 1500);
+}
+
+window.addEventListener('ai-discovery-updated', () => {
+  renderAiDiscoveryUI();
+});
+
+function openAiDiscoveryModal() {
+  renderAiDiscoveryUI();
+  const modal = document.getElementById('aiDiscoveryModal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function closeAiDiscoveryModal() {
+  const modal = document.getElementById('aiDiscoveryModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function connectGoogleOpenRouter() {
+  if (window.AiAutoDiscovery) window.AiAutoDiscovery.startOpenRouterOAuth();
+}
+
+async function saveQuickGeminiKey() {
+  const inp = document.getElementById('quickGeminiKeyInput');
+  const val = (inp ? inp.value : '').trim();
+  if (!val) { alert('Google AI Studio 무료 API 키(AIzaSy...)를 입력해 주세요.'); return; }
+  const cur = window.StudioChatBridge ? window.StudioChatBridge.getMergedKeys() : {};
+  appState = await api('/api/settings', 'POST', { studioKeys: { ...cur, gemini: val } });
+  if (inp) inp.value = '';
+  if (window.AiAutoDiscovery) await window.AiAutoDiscovery.scanAll();
+  renderAll();
+  renderAiDiscoveryUI();
+}
+
+async function rescanConnectedAis(probeLocal = true) {
+  if (!window.AiAutoDiscovery) return;
+  const banner = document.getElementById('aiDiscActiveBanner');
+  if (banner) banner.textContent = '🔍 연동 중인 클라우드 · 브라우저 · 로컬 AI 탐색 중...';
+  await window.AiAutoDiscovery.scanAll({ probeLocal });
+  appState = await api('/api/bootstrap');
+  renderAll();
+  renderAiDiscoveryUI();
+}
+
+function selectPreferredAiBase(id) {
+  if (!window.AiAutoDiscovery) return;
+  window.AiAutoDiscovery.setPreferredBase(id);
+  renderAiDiscoveryUI();
+}
+
+function renderAiDiscoveryUI() {
+  if (!window.AiAutoDiscovery) return;
+  const st = window.AiAutoDiscovery.getState();
+  const topBtn = document.getElementById('topAiConnectBtn');
+  if (topBtn) {
+    const isExternal = st.activeBase && st.activeBase.id !== 'builtin';
+    topBtn.textContent = st.activeBase ? st.activeBase.badge : '🧠 AI 자동탐색';
+    topBtn.classList.toggle('connected', isExternal);
+  }
+  const banner = document.getElementById('aiDiscActiveBanner');
+  if (banner) {
+    const extraMsg = st.oauthMessage ? `<div style="margin-top:4px;color:#059669;font-weight:800;">${escapeHtml(st.oauthMessage)}</div>` : '';
+    banner.innerHTML = `<strong>현재 자동 선택된 베이스 AI: ${escapeHtml(st.activeBase.name)}</strong><span>${escapeHtml(st.activeBase.detail)}${st.lastScannedAt ? ` · 마지막 탐색 ${st.lastScannedAt}` : ''}</span>${extraMsg}`;
+  }
+  const listEl = document.getElementById('aiDiscSourceList');
+  if (listEl) {
+    const order = ['openrouter', 'gemini', 'openai', 'claude', 'chrome_nano', 'ollama', 'lmstudio', 'free_cloud', 'builtin'];
+    listEl.innerHTML = order.map(id => {
+      const item = st.sources[id];
+      const isSelected = st.activeBase && st.activeBase.id === id;
+      return `
+        <div class="ai-disc-row ${item.available ? 'avail' : ''} ${isSelected ? 'selected' : ''}">
+          <div class="ai-disc-row-left">
+            <span class="ai-disc-dot ${item.available ? 'on' : ''}"></span>
+            <div>
+              <strong>${item.icon} ${escapeHtml(item.name)}</strong>
+              <small>${escapeHtml(item.detail)}</small>
+            </div>
+          </div>
+          ${item.available
+            ? (isSelected
+                ? '<span class="ai-disc-tag active">사용 중</span>'
+                : `<button class="sd-reveal-btn" onclick="selectPreferredAiBase('${id}')">선택</button>`)
+            : '<span class="ai-disc-tag">미감지</span>'}
+        </div>`;
+    }).join('');
+  }
 }
 
 function updateClock() {
@@ -269,6 +344,9 @@ function renderHeaderAndInspector() {
   document.getElementById('mTier').textContent = u.tier.toUpperCase();
   document.getElementById('mModel').textContent = appState.activeModel;
   renderStudioBrainBar();
+  renderInspectorStudioTrace();
+  renderAiDiscoveryUI();
+  renderLive2DRigKit();
   document.getElementById('mTurnsGems').textContent = `${u.tier === 'full' ? '무제한' : u.remainingTurns + '턴'} · ${u.gems}잼`;
   document.getElementById('mQueue').textContent = `${appState.pendingPushCount}건 대기`;
 
@@ -355,6 +433,7 @@ function previewNaturalVoice() {
 window.addEventListener('ko-voices-ready', syncVoiceInspectorUI);
 
 function renderSwipeDeck() {
+  renderCharQuickStrip();
   const container = document.getElementById('swipeDeckContainer');
   const u = appState.user;
   let remaining = appState.characters.filter(c => !u.likedIds.includes(c.id) && !u.passedIds.includes(c.id));
@@ -518,15 +597,71 @@ const EMOTION_META = {
   love: { label: '🥰 매우 행복', cls: 'emo-love' }
 };
 
-// 5명 원화 캐릭터별 감정 표정 차분 이미지 매핑 (생성 완료된 차분 7종 + 미생성 슬롯은 기본 원화로 무오류 폴백)
+// v18 6인 전원 통일 화풍 (프리셋 D · 수채화 질감 제외 매끄러운 픽시브 모던 디지털 애니)
 const EXPRESSION_IMAGES = {
-  keri:   { normal: './keri.jpg',   upset: './keri_upset.jpg',   happy: './keri_happy.jpg' },
-  seoyun: { normal: './seoyun.jpg', upset: './seoyun_upset.jpg', happy: './seoyun_happy.jpg' },
-  harin:  { normal: './harin.jpg',  upset: './harin.jpg',        happy: './harin_happy.jpg' },
-  kaen:   { normal: './kaen.jpg',   upset: './kaen_upset.jpg',   happy: './kaen_happy.jpg' },
-  rea:    { normal: './rea.jpg',    upset: './rea_upset.jpg',    happy: './rea.jpg' },
-  lui:    { normal: './lui.jpg',    upset: './lui_upset.jpg',    happy: './lui.jpg' }
+  keri:   { normal: './keri.jpg',   upset: './keri.jpg',   happy: './keri.jpg' },
+  seoyun: { normal: './seoyun.jpg', upset: './seoyun.jpg', happy: './seoyun.jpg' },
+  harin:  { normal: './harin.jpg',  upset: './harin.jpg',  happy: './harin.jpg' },
+  kaen:   { normal: './kaen.jpg',   upset: './kaen.jpg',   happy: './kaen.jpg' },
+  rea:    { normal: './rea.jpg',    upset: './rea.jpg',    happy: './rea.jpg' },
+  lui:    { normal: './lui.jpg',    upset: './lui.jpg',    happy: './lui.jpg' }
 };
+
+function renderCharQuickStrip() {
+  const el = document.getElementById('charQuickStrip');
+  if (!el || !appState || !appState.characters) return;
+  const u = appState.user || { likedIds: [], passedIds: [] };
+  el.innerHTML = appState.characters.map(ch => {
+    const isMatched = !!(appState.matches && appState.matches[ch.id]);
+    const isPinned = pinnedSwipeCharId === ch.id || currentSwipeCardCharId === ch.id;
+    return `
+      <button type="button" class="qchar-btn ${isPinned ? 'active' : ''} ${isMatched ? 'matched' : ''}" onclick="quickSelectCharacter('${ch.id}')" title="${escapeAttr(ch.name)} (${isMatched ? '채팅방 바로 열기' : '소개팅 카드 보기'})">
+        <img src="${ch.avatar}" alt="${escapeAttr(ch.name)}" />
+        <span>${escapeHtml(ch.name)}</span>
+      </button>`;
+  }).join('');
+}
+
+function quickSelectCharacter(charId) {
+  if (!appState) return;
+  if (appState.matches && appState.matches[charId]) {
+    switchTab('chat');
+    openChatRoom(charId);
+    return;
+  }
+  // 패스했던 캐릭터라도 바로 소개팅 덱 맨 앞으로 소환!
+  if (appState.user && appState.user.passedIds) {
+    appState.user.passedIds = appState.user.passedIds.filter(id => id !== charId);
+  }
+  pinnedSwipeCharId = charId;
+  currentSwipeCardCharId = null;
+  renderSwipeDeck();
+}
+
+const LIVE2D_RIG_PROMPTS = {
+  keri: 'masterpiece, best quality, official vtuber Live2D model sheet, 1girl, 19yo energetic dog-eared explorer girl, honey-brown layered bob hair, fluffy upright dog ears, amber jewel eyes, black and amber-gold hooded explorer jacket, strict front-facing, perfect symmetry, straight upright posture, neutral expression, closed mouth, A-pose, arms slightly away from body, clear clothing lines, flat even cel-shading, solid pure white background #FFFFFF --no turned head, dynamic pose, open mouth, winking, heavy shadows, holding waffle',
+  seoyun: 'masterpiece, best quality, official vtuber Live2D model sheet, 1girl, 26yo warm Korean woman, chestnut-brown wavy long hair with wispy bangs, hazel jewel eyes, ivory ruffle blouse, cream knit cardigan, small silver earrings, strict front-facing, perfect symmetry, straight upright posture, neutral expression, closed mouth, A-pose, arms slightly away from body, clear clothing lines, flat even cel-shading, solid pure white background #FFFFFF --no turned head, dynamic pose, open mouth, holding cup, heavy shadows',
+  harin: 'masterpiece, best quality, official vtuber Live2D model sheet, 1girl, 23yo stylish Korean college girl, dark lavender-navy wavy shoulder-length hair, sapphire-blue jewel eyes, white ruffle shirt, pastel blue cropped jacket, white headphones around neck, strict front-facing, perfect symmetry, straight posture, neutral expression, closed mouth, A-pose, arms slightly away from body, flat even cel-shading, solid pure white background #FFFFFF --no winking, hand on cheek, turned head, dynamic pose',
+  kaen: 'masterpiece, best quality, official vtuber Live2D model sheet, 1boy, 27yo handsome dark-fantasy monster hunter, sharp layered jet-black hair, glowing crimson jewel eyes, black high-collar hunter coat with crimson inner lining and gold trim, strict front-facing, perfect symmetry, straight posture, neutral expression, closed mouth, A-pose, arms slightly away from body, flat even cel-shading, solid pure white background #FFFFFF --no sword in front of body, turned head, dramatic backlighting, heavy cast shadows',
+  rea: 'masterpiece, best quality, official vtuber Live2D model sheet, 1girl, 22yo cheerful fantasy adventurer, sunset-coral layered hair, emerald-aqua jewel eyes, white and navy gold-trimmed guild cloak with leather straps, strict front-facing, perfect symmetry, straight posture, neutral expression, closed mouth, A-pose, arms slightly away from body, flat even cel-shading, solid pure white background #FFFFFF --no dynamic pose, holding compass, turned head, open mouth',
+  lui: 'masterpiece, best quality, official vtuber Live2D model sheet, 1boy, 25yo ethereal silver-fox kemonomimi bard, silky silver-white layered hair, fluffy silver fox ears, ice-blue jewel eyes, white ruffled shirt with navy silver-embroidered cloak, strict front-facing, perfect symmetry, straight posture, neutral expression, closed mouth, A-pose, arms slightly away from body, flat even cel-shading, solid pure white background #FFFFFF --no lute blocking torso, turned head, dramatic shadows'
+};
+
+function renderLive2DRigKit() {
+  const el = document.getElementById('l2dRigPromptPreview');
+  if (!el) return;
+  const cid = getTargetCharId();
+  const prompt = LIVE2D_RIG_PROMPTS[cid] || LIVE2D_RIG_PROMPTS.keri;
+  el.textContent = prompt;
+}
+
+function copyCurrentLive2DRigPrompt() {
+  const cid = getTargetCharId();
+  const prompt = LIVE2D_RIG_PROMPTS[cid] || LIVE2D_RIG_PROMPTS.keri;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(prompt).then(() => alert('현재 캐릭터의 Live2D 리깅 전용 프롬프트가 복사되었습니다! (Civitai · Illustrious XL · Nano Banana 호환)')).catch(() => {});
+  }
+}
 
 function getExpressionImageSrc(ch, emotion) {
   const map = EXPRESSION_IMAGES[ch.id];
@@ -589,7 +724,11 @@ function renderChatRoom() {
     emoPill.className = `emotion-pill ${emoInfo.cls}`;
   }
   const stageEl = document.getElementById('chatLiveStage');
-  if (stageEl) stageEl.classList.toggle('hidden', !liveStageEnabled);
+  if (stageEl) {
+    stageEl.classList.toggle('hidden', !liveStageEnabled);
+    stageEl.classList.remove('emo-stage-upset', 'emo-stage-sad', 'emo-stage-happy', 'emo-stage-shy', 'emo-stage-love');
+    if (currentEmo && currentEmo !== 'neutral') stageEl.classList.add(`emo-stage-${currentEmo}`);
+  }
   if (liveStageEnabled && window.Live2DEngine) {
     window.Live2DEngine.mount('liveStageCanvasWrap', ch.id, ch.avatar, {
       compact: true,
@@ -646,8 +785,8 @@ function renderChatRoom() {
       } else {
         bubbleInner = `${m.kind === 'scenario' ? `<span class="scenario-tag">★ 주간 미니 사건 발생</span>` : ''}<span class="msg-text">${escapeHtml(m.text)}</span>${choiceHtml}`;
       }
-      const studioHtml = renderStudioDrawerHtml(ch.id, m);
-      return `<div class="msg-row ai"><img class="msg-mini-avatar" src="${ch.avatar}" alt="" /><div class="msg-col"><div class="msg-bubble ${kindCls}">${bubbleInner}</div>${studioHtml}${thoughtHtml}<div class="msg-meta">${m.timestamp} · ${escapeHtml(m.modelUsed || '')}</div></div></div>`;
+      const metaText = m.modelUsed ? `${m.timestamp} · ${escapeHtml(m.modelUsed)}` : m.timestamp;
+      return `<div class="msg-row ai"><img class="msg-mini-avatar" src="${ch.avatar}" alt="" /><div class="msg-col"><div class="msg-bubble ${kindCls}">${bubbleInner}</div>${thoughtHtml}<div class="msg-meta">${metaText}</div></div></div>`;
     }).join('');
 
     if (pacing && pacing.pendingUserMsg) {
@@ -664,12 +803,11 @@ function renderChatRoom() {
     }
 
     if (pacing && pacing.isTyping) {
-      const brainLabel = pacing.brainCaption || `${ch.name}님이 입력 중...`;
       html += `
         <div class="msg-row ai typing-row">
           <img class="msg-mini-avatar" src="${ch.avatar}" alt="" />
           <div class="msg-col">
-            <div class="typing-caption">${escapeHtml(brainLabel)}</div>
+            <div class="typing-caption">${ch.name}님이 입력 중...</div>
             <div class="msg-bubble typing-bubble">
               <span class="typing-dots"><span></span><span></span><span></span></span>
             </div>
@@ -694,24 +832,10 @@ async function runNaturalChatFlow(characterId, payload, userDisplayText) {
 
   const prevCount = (appState.matches[characterId]?.messages || []).length;
 
-  const chForCap = (appState.characters || []).find(c => c.id === characterId);
-  const chNameCap = chForCap ? chForCap.name : 'AI';
-  let brainCaption = `${chNameCap}님이 입력 중...`;
-  if (window.StudioChatBridge) {
-    const dec = window.StudioChatBridge.decideProvider(userDisplayText);
-    if (dec.provider === 'council') {
-      brainCaption = `🏛️ 3대 AI 위원회(GPT·Gemini·Claude) 토론 후 ${chNameCap}님이 정리 중...`;
-    } else {
-      const pInfo = window.StudioChatBridge.PROVIDER_STYLE[dec.provider];
-      brainCaption = `${pInfo.icon} ${pInfo.name} 브레인으로 ${chNameCap}님이 생각 중...`;
-    }
-  }
-
   chatPacing[characterId] = {
     busy: true,
     pendingUserMsg: { text: userDisplayText, timestamp: nowHHMM(), unread: true },
-    isTyping: false,
-    brainCaption
+    isTyping: false
   };
   renderChatRoom();
 
@@ -1229,11 +1353,13 @@ async function saveApiKey() {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  if (window.AiAutoDiscovery) await window.AiAutoDiscovery.scanAll();
   renderAll();
 }
 
 async function clearApiKey() {
   appState = await api('/api/settings', 'POST', { studioKeys: { gemini: '', openai: '', claude: '', openrouter: '' } });
+  if (window.AiAutoDiscovery) await window.AiAutoDiscovery.scanAll();
   renderAll();
 }
 

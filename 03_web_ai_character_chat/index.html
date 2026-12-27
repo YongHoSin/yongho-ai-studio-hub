@@ -47,7 +47,8 @@
               <h1 class="brand-title">오늘의 소개팅 카드</h1>
             </div>
             <div class="header-badges">
-              <button class="live2d-jump-btn" id="globalLive2dBtn" onclick="toggleGlobalLive2DMode()" title="모든 캐릭터를 공식 Live2D 모델 모드로 전환">✨ 전원 Live2D</button>
+              <button class="ai-connect-pill" id="topAiConnectBtn" onclick="openAiDiscoveryModal()" title="현재 연결된 AI 자동 탐색 및 1클릭 연결">🧠 AI 자동탐색</button>
+              <button class="live2d-jump-btn" id="globalLive2dBtn" onclick="toggleGlobalLive2DMode()" title="모든 캐릭터를 공식 Live2D 모델 모드로 전환">✨ Live2D</button>
               <span class="pill-gem" id="topGems">💎 50</span>
             </div>
           </div>
@@ -55,6 +56,9 @@
           <div class="ai-disclosure">
             <span>🤖 AI 기본법 고지: 모든 캐릭터는 생성형 AI 가상 친구입니다.</span>
           </div>
+
+          <!-- 7 Characters Quick Jump Avatar Strip (Always visible, never lose Keri!) -->
+          <div id="charQuickStrip" class="char-quick-strip"></div>
 
           <div id="swipeDeckContainer" class="swipe-deck"></div>
         </section>
@@ -107,16 +111,6 @@
               </div>
               <button id="propActionBtn" class="prop-action-btn" onclick="event.stopPropagation(); triggerPropMotion(false)" title="캐릭터 소품·직업 전용 모션 실행">☕ 라떼 건네기</button>
               <div class="live-reaction-bubble hidden" id="liveReactionBubble"></div>
-            </div>
-
-            <!-- AI Channel Studio Multi-AI Brain Selector Bar -->
-            <div id="studioBrainBar" class="studio-brain-bar">
-              <button type="button" class="sbrain-pill active" data-mode="auto" onclick="selectStudioBrainMode('auto')" title="질문 성격에 따라 ChatGPT·Gemini·Claude 자동 배정">⚡자동</button>
-              <button type="button" class="sbrain-pill" data-mode="council" onclick="selectStudioBrainMode('council')" title="3대 AI 독립분석→익명 피어리뷰→악마의 대변인 반론→합의 답변">🏛️위원회</button>
-              <button type="button" class="sbrain-pill" data-mode="chatgpt" onclick="selectStudioBrainMode('chatgpt')" title="ChatGPT 실행·체크리스트 브레인">🟢GPT</button>
-              <button type="button" class="sbrain-pill" data-mode="gemini" onclick="selectStudioBrainMode('gemini')" title="Gemini 트렌드·데이터 비교 브레인">🔵Gemini</button>
-              <button type="button" class="sbrain-pill" data-mode="claude" onclick="selectStudioBrainMode('claude')" title="Claude 공감·스토리 심층 브레인">🟠Claude</button>
-              <a class="sbrain-ext" href="https://animated-stroopwafel-fea765.netlify.app/" target="_blank" rel="noopener" title="AI 채널 스튜디오 전체 화면 열기">↗스튜디오</a>
             </div>
 
             <div class="chat-messages" id="chatMessages"></div>
@@ -215,6 +209,33 @@
         </button>
       </nav>
 
+      <!-- AI Auto-Discovery & 1-Click Connect Modal -->
+      <div id="aiDiscoveryModal" class="overlay-modal hidden" onclick="if(event.target===this) closeAiDiscoveryModal()">
+        <div class="ai-disc-card">
+          <div class="ai-disc-head">
+            <div>
+              <span class="ai-disc-eyebrow">AUTO-DISCOVERY AI BASE</span>
+              <h3>🧠 연동 중인 AI 자동 탐색 · 연결</h3>
+            </div>
+            <button class="insp-close-btn" style="background:#F1F5F9;color:#1E1B4B;" onclick="closeAiDiscoveryModal()">✕</button>
+          </div>
+          <div id="aiDiscActiveBanner" class="ai-disc-active-banner">탐색 중...</div>
+          <div class="ai-disc-quick-actions">
+            <button class="btn-google-ai" onclick="connectGoogleOpenRouter()">🔗 구글 계정으로 무료 AI 1클릭 연결 (OpenRouter)</button>
+            <div class="ai-disc-gemini-row">
+              <input type="password" id="quickGeminiKeyInput" placeholder="또는 Google AI Studio 무료 키 (AIzaSy...)" />
+              <button class="btn-dark" onclick="saveQuickGeminiKey()">연결</button>
+              <a class="btn-outline ai-disc-getkey" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">무료 발급↗</a>
+            </div>
+          </div>
+          <div class="ai-disc-list-head">
+            <span>실시간 탐색된 AI 엔진 목록</span>
+            <button class="sd-reveal-btn" onclick="rescanConnectedAis(true)">🔄 다시 탐색</button>
+          </div>
+          <div id="aiDiscSourceList" class="ai-disc-list"></div>
+        </div>
+      </div>
+
       <!-- Match Celebration + SNS Share Card Modal -->
       <div id="matchModal" class="overlay-modal hidden">
         <div class="match-card">
@@ -300,12 +321,29 @@
         </div>
       </div>
 
+      <!-- Multi-AI Channel Studio Brain Mode & Live Inspector -->
+      <div class="insp-card">
+        <h3>🧠 AI 채널 스튜디오 브레인 엔진 (백그라운드 동작)</h3>
+        <p class="insp-desc">
+          캐릭터는 채팅방에서 <strong>100% 자연스러운 본인 말투</strong>로만 대답하며, 뒤에서는 AI 채널 스튜디오(ChatGPT · Gemini · Claude)가 질문 성격에 맞춰 최적 답변을 생성합니다.
+        </p>
+        <div id="studioBrainBar" class="studio-brain-bar insp-brain-bar">
+          <button type="button" class="sbrain-pill active" data-mode="auto" onclick="selectStudioBrainMode('auto')">⚡스마트 자동</button>
+          <button type="button" class="sbrain-pill" data-mode="council" onclick="selectStudioBrainMode('council')">🏛️3대 AI 위원회</button>
+          <button type="button" class="sbrain-pill" data-mode="chatgpt" onclick="selectStudioBrainMode('chatgpt')">🟢ChatGPT</button>
+          <button type="button" class="sbrain-pill" data-mode="gemini" onclick="selectStudioBrainMode('gemini')">🔵Gemini</button>
+          <button type="button" class="sbrain-pill" data-mode="claude" onclick="selectStudioBrainMode('claude')">🟠Claude</button>
+        </div>
+        <div id="inspStudioTrace" class="insp-studio-trace">
+          캐릭터와 대화를 나누면 뒤에서 어떤 AI 브레인(GPT·Gemini·Claude·위원회)이 답변을 도출했는지 이곳에 실시간 표시됩니다.
+        </div>
+      </div>
+
       <!-- Multi-AI Channel Studio Key Setup -->
       <div class="insp-card">
-        <h3>🧠 AI 채널 스튜디오 멀티 AI 키 연동 (GPT · Gemini · Claude)</h3>
+        <h3>🔑 AI 채널 스튜디오 멀티 API 키 연동 (선택)</h3>
         <p class="insp-desc">
-          캐릭터의 모든 답변은 <strong>AI 채널 스튜디오 엔진</strong>(자동 라우팅 · 3대 AI 위원회 합의)을 통해 생성됩니다.
-          키를 비워둬도 내장 멀티 AI 비주얼 엔진으로 100% 작동하며, 무료·개인 키를 넣으면 브라우저 로컬(<code>localStorage</code>)에만 저장되어 실시간 호출됩니다.
+          키를 비워둬도 내장 멀티 AI 엔진으로 100% 작동하며, 무료·개인 키를 넣으면 브라우저 로컬(<code>localStorage</code>)에만 저장되어 캐릭터 말투로 실시간 호출됩니다.
         </p>
         <div class="multi-key-grid">
           <input type="password" id="geminiKeyInput" placeholder="🔵 Google Gemini 무료 키 (AIzaSy...)" />
@@ -343,8 +381,15 @@
           </div>
           <div class="metric-box" style="grid-column: span 2; background:#EEF2FF; border-color:#C7D2FE;">
             <span>라이브2D 렌더 엔진 상태</span>
-            <strong>전 캐릭터 공식 Live2D Cubism 4 (Haru·Hiyori·Natori·Mao·Wanko) ↔ 표정 원화 실시간 전환</strong>
+            <strong>v17 웹툰 원화 무왜곡 호흡·패럴랙스 ↔ 공식 Live2D Cubism 4 (AIUEO 모음 립싱크 · 표정 제어)</strong>
           </div>
+        </div>
+        <div class="l2d-rig-kit">
+          <div class="l2d-rig-head">
+            <span>📐 현재 캐릭터 Live2D 리깅 전용 프롬프트 (해외 표준)</span>
+            <button class="sd-reveal-btn" onclick="copyCurrentLive2DRigPrompt()">📋 프롬프트 복사</button>
+          </div>
+          <div id="l2dRigPromptPreview" class="l2d-rig-preview"></div>
         </div>
       </div>
 
@@ -399,6 +444,7 @@
 
   <script src="./aiRouterEngine.js"></script>
   <script src="./studioBridge.js"></script>
+  <script src="./aiDiscovery.js"></script>
   <script src="./localBrain.js"></script>
   <!-- Official Live2D Cubism 4 Core + PixiJS 6 + pixi-live2d-display -->
   <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>

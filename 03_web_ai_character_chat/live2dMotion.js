@@ -184,6 +184,15 @@
       this.loop();
     }
 
+    findTargetImg() {
+      const parent = this.container.parentElement;
+      return parent ? parent.querySelector('img.l2d-fallback-img, img.stage-face-img, img') : null;
+    }
+
+    setSpeaking(active) {
+      this.speaking = !!active;
+    }
+
     setCharacter(charId) {
       if (this.charId === charId) return;
       this.charId = charId || 'seoyun';
@@ -256,10 +265,27 @@
     }
 
     bindEvents() {
+      this.pointerX = 0;
+      this.pointerY = 0;
+      this.smoothX = 0;
+      this.smoothY = 0;
+      this.speaking = false;
+      this._onPointerMove = (e) => {
+        const rect = this.container.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        this.pointerX = Math.max(-1, Math.min(1, ((cx - rect.left) / rect.width - 0.5) * 2));
+        this.pointerY = Math.max(-1, Math.min(1, ((cy - rect.top) / rect.height - 0.5) * 2));
+      };
+      this._onPointerLeave = () => { this.pointerX = 0; this.pointerY = 0; };
       this._onClick = (e) => {
         const rect = this.container.getBoundingClientRect();
         this.triggerPoke((e.clientX - rect.left) / Math.max(rect.width, 1), (e.clientY - rect.top) / Math.max(rect.height, 1));
       };
+      this.container.addEventListener('mousemove', this._onPointerMove);
+      this.container.addEventListener('mouseleave', this._onPointerLeave);
+      this.container.addEventListener('touchmove', this._onPointerMove, { passive: true });
       this.container.addEventListener('click', this._onClick);
     }
 
@@ -296,6 +322,19 @@
       const w = this.canvas.width;
       const h = this.canvas.height;
       const t = (performance.now() - this.startTime) / 1000;
+      // 무왜곡 GPU 부드러운 호흡 + 미세 시선 패럴랙스 + 발화 바운스 (단일 이미지 워핑 없이 자연스러운 생동감!)
+      const img = this.findTargetImg();
+      if (img && img.style.display !== 'none') {
+        this.smoothX += (this.pointerX - this.smoothX) * 0.08;
+        this.smoothY += (this.pointerY - this.smoothY) * 0.08;
+        const breathY = Math.sin(t * 1.65) * 2.0;
+        const breathScale = 1.028 + Math.sin(t * 1.65) * 0.008 + (this.speaking ? Math.abs(Math.sin(t * 11)) * 0.007 : 0);
+        const talkY = this.speaking ? -Math.abs(Math.sin(t * 11)) * 1.8 : 0;
+        const px = -this.smoothX * 4.5;
+        const py = -this.smoothY * 3.0 + breathY + talkY;
+        const rot = this.smoothX * 0.55;
+        img.style.transform = `translate3d(${px.toFixed(2)}px, ${py.toFixed(2)}px, 0) scale(${breathScale.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+      }
       ctx.clearRect(0, 0, w, h);
 
       const cfg = AMBIENT_THEMES[this.charId] || AMBIENT_THEMES.seoyun;
@@ -362,6 +401,13 @@
     destroy() {
       this.destroyed = true;
       if (this.rafId) cancelAnimationFrame(this.rafId);
+      const img = this.findTargetImg();
+      if (img) img.style.transform = '';
+      if (this._onPointerMove) {
+        this.container.removeEventListener('mousemove', this._onPointerMove);
+        this.container.removeEventListener('touchmove', this._onPointerMove);
+      }
+      if (this._onPointerLeave) this.container.removeEventListener('mouseleave', this._onPointerLeave);
       this.container.removeEventListener('click', this._onClick);
     }
   }
@@ -585,9 +631,16 @@
       }
 
       const now = performance.now();
+      // 자연스러운 호흡 파라미터(ParamBreath) 상시 구동
+      try { core.setParameterValueById('ParamBreath', 0.5 + 0.5 * Math.sin(now * 0.0022)); } catch (e) {}
+      // live2d-rigging-prompt-pipeline 스킬 기준 AIUEO 모음 변조 립싱크 (OpenY + MouthForm 이중 파형)
       if (this.speaking || now < this.lipEndAt) {
-        const mouth = 0.22 + 0.62 * Math.abs(Math.sin(now * 0.018));
-        try { core.setParameterValueById('ParamMouthOpenY', mouth); } catch (e) {}
+        const mouthOpen = 0.24 + 0.64 * Math.abs(Math.sin(now * 0.017) * Math.cos(now * 0.007));
+        const vowelForm = Math.sin(now * 0.011) * 0.65;
+        try {
+          core.setParameterValueById('ParamMouthOpenY', mouthOpen);
+          core.setParameterValueById('ParamMouthForm', vowelForm);
+        } catch (e) {}
       }
     }
 
@@ -687,7 +740,7 @@
     },
     setSpeaking(active) {
       for (const entry of registry.values()) {
-        if (entry.useRealLive2D && entry.inst && entry.inst.setSpeaking) {
+        if (entry.inst && entry.inst.setSpeaking) {
           entry.inst.setSpeaking(active);
         }
       }

@@ -362,7 +362,8 @@ function classifyIntent(text) {
   if (/합격|성공|신나|기분\s*좋|다행|해냈|재밌|꿀잼|행복|좋았/.test(t)) return 'happy';
   if (/ㅋㅋ|ㅎㅎ|웃겨|바보|멍청|장난|놀리|헐|대박|실화/.test(t)) return 'banter';
   if (/안녕|하이|반가|잘\s*지냈|오랜만|뭐\s*해|뭐해|뭐하|지금\s*뭐/.test(t)) return 'greeting_what';
-  if (/넌|너는|어때|어디|몇\s*살|좋아하는|싫어하는|\?$/.test(t)) return 'question_about_ai';
+  if (/^(?:넌|너는|네가|너\s)|몇\s*살|어디\s*살|좋아하는\s*거|싫어하는\s*거|뭐\s*좋아|정체가|누구야|이름이\s*뭐/.test(t)) return 'question_about_ai';
+  if (/어떻게|방법|기획|프로젝트|전략|계획|추천|비교|아이디어|시작|뭘\s*해야|어떡하|알려줘|정리해/.test(t)) return 'advice_question';
   if (t.length <= 6 || /^(응|어|ㅇㅇ|웅|네|맞아|몰라|심심|그냥|하+|휴+)$/.test(t)) return 'short_prompt';
   return 'general';
 }
@@ -597,7 +598,7 @@ function matchDomainKnowledge(ch, text, ms) {
 
 function generateLocalIntelligentReply(ch, ms, userText, userProfile) {
   const domainHit = matchDomainKnowledge(ch, userText, ms);
-  if (domainHit) return domainHit;
+  if (domainHit) return { ...domainHit, domainMatched: true };
 
   const intent = classifyIntent(userText);
   const food = extractMentionedWord(userText, FOOD_WORDS);
@@ -1427,7 +1428,7 @@ async function localApi(path, method = 'GET', body = null) {
       innerThought: out.innerThought,
       thoughtUnlocked: false,
       timestamp: getNowHHMM(),
-      modelUsed: out.modelUsed || (source === 'gemini_live' ? getActiveModel(db.user.tier) : '로컬 지능 엔진'),
+      modelUsed: typeof out.modelUsed === 'string' ? out.modelUsed : '',
       studioMeta: out.studioMeta || null,
       kind: 'normal',
       emotion: ms.currentEmotion
