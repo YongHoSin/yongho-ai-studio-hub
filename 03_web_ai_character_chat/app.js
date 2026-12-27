@@ -67,6 +67,28 @@ function renderInspectorStudioTrace() {
   }
   const links = sm.handoffLinks || {};
   el.innerHTML = `<div class="studio-drawer" style="border-left-color:${sm.providerColor || '#4F46E5'}">${bodyHtml}<div class="sd-handoff-row"><a href="${links.chatgpt || 'https://chatgpt.com/'}" target="_blank" rel="noopener">🟢 GPT</a><a href="${links.gemini || 'https://gemini.google.com/app'}" target="_blank" rel="noopener">🔵 Gemini</a><a href="${links.claude || 'https://claude.ai/new'}" target="_blank" rel="noopener">🟠 Claude</a><a class="sd-studio-link" href="${sm.studioUrl || 'https://animated-stroopwafel-fea765.netlify.app/'}" target="_blank" rel="noopener">↗ 스튜디오</a></div></div>`;
+
+  const qEl = document.getElementById('inspQualityTelemetry');
+  if (qEl && sm.qualityTelemetry) {
+    const qt = sm.qualityTelemetry;
+    const pad = qt.pad || { p: 0, a: 0, d: 0 };
+    const loreTags = (qt.loreHits && qt.loreHits.length)
+      ? qt.loreHits.map(l => `<span class="iq-chip hit">📚 ${escapeHtml(l.title)} (#${escapeHtml(l.key)})</span>`).join('')
+      : '<span class="iq-chip">일상 대화 모드 (Lorebook 대기)</span>';
+    const memRows = (qt.recalledMemories && qt.recalledMemories.length)
+      ? qt.recalledMemories.map(m => `<li><b>[${m.score}]</b> ${escapeHtml(m.content)}</li>`).join('')
+      : '<li>축적된 장기 기억 대기 중</li>';
+    const as = qt.antiSlopReport || { maxOverlap: 0, dedupClean: true, memoryCallbackApplied: false };
+    qEl.innerHTML = `
+      <div class="iq-title">📈 대화 품질 엔진 v19 텔레메트리</div>
+      <div class="iq-pad-row">
+        <span><b>PAD 감정 관성</b> P:${pad.p} · A:${pad.a} · D:${pad.d}</span>
+        <span class="iq-chip ${as.dedupClean ? 'ok' : ''}">${as.dedupClean ? '✅ Anti-Slop 통과' : '⚠️ 반복 감지'} (겹침 ${as.maxOverlap})</span>
+      </div>
+      <div class="iq-lore-row">${loreTags}${as.memoryCallbackApplied ? '<span class="iq-chip hit">💭 기억 콜백 활성</span>' : ''}${qt.rollingSummaryActive ? '<span class="iq-chip ok">🗜️ 롤링 요약 활성</span>' : ''}</div>
+      <div class="iq-mem-title">🧠 3요소 기억 회상 Top-3 (최신성·중요도·연관도)</div>
+      <ul class="iq-mem-list">${memRows}</ul>`;
+  }
 }
 
 async function revealCouncilInChat(charId, msgId) {

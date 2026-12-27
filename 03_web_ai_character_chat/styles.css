@@ -1599,3 +1599,26 @@ body {
   max-height: 76px;
   overflow-y: auto;
 }
+
+/* Dialogue Quality Engine v19 Inspector Telemetry */
+.insp-quality-box {
+  margin-top: 9px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 10.5px;
+  color: #334155;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.iq-title { font-weight: 800; color: var(--navy); font-size: 11px; }
+.iq-sub { color: #64748B; font-size: 10.3px; line-height: 1.4; }
+.iq-pad-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; font-size: 10.2px; }
+.iq-lore-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.iq-chip { background: #E2E8F0; color: #475569; border-radius: 999px; padding: 2px 7px; font-size: 9.6px; font-weight: 800; }
+.iq-chip.hit { background: #EEF2FF; color: #3730A3; }
+.iq-chip.ok { background: #DCFCE7; color: #065F46; }
+.iq-mem-title { font-weight: 800; color: #475569; font-size: 10px; margin-top: 2px; }
+.iq-mem-list { margin: 0; padding-left: 14px; display: flex; flex-direction: column; gap: 2px; font-size: 10px; color: #475569; }

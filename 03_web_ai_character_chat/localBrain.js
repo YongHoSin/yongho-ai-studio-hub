@@ -1374,6 +1374,17 @@ async function localApi(path, method = 'GET', body = null) {
       if (db.user.remainingTurns === 0) becomesAway = true;
     }
 
+    // Mem0 스타일 자동 구조화 팩트 추출 및 중요도(1~10) 저장
+    const intentPre = classifyIntent(pii.masked);
+    if (window.DialogueQualityEngine) {
+      const extracted = window.DialogueQualityEngine.extractStructuredFacts(pii.masked);
+      for (const f of extracted) {
+        if (!ms.memories.some(m => m.content === f.content)) {
+          ms.memories.push({ id: uid(), characterId: ch.id, content: f.content, importance: f.importance, category: f.category, createdAt: getNowHHMM() });
+        }
+      }
+    }
+
     let out = null;
     let source = 'studio_local';
     if (window.StudioChatBridge) {
@@ -1382,7 +1393,8 @@ async function localApi(path, method = 'GET', body = null) {
         ms,
         pii.masked,
         db.user,
-        () => generateLocalIntelligentReply(ch, ms, pii.masked, db.user)
+        () => generateLocalIntelligentReply(ch, ms, pii.masked, db.user),
+        intentPre
       );
       source = out.source || 'studio_local';
       if (out.studioMeta) {

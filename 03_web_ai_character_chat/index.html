@@ -337,6 +337,10 @@
         <div id="inspStudioTrace" class="insp-studio-trace">
           캐릭터와 대화를 나누면 뒤에서 어떤 AI 브레인(GPT·Gemini·Claude·위원회)이 답변을 도출했는지 이곳에 실시간 표시됩니다.
         </div>
+        <div id="inspQualityTelemetry" class="insp-quality-box">
+          <div class="iq-title">📈 글로벌 대화 품질 알고리즘 v19 (SillyTavern · Stanford · Mem0 · PAD)</div>
+          <div class="iq-sub">대화 1턴 진행 시 PAD 감정 벡터 · 동적 Lorebook · 3요소 기억 회상 Top-3 · 안티슬롭 지표가 실시간 표시됩니다.</div>
+        </div>
       </div>
 
       <!-- Multi-AI Channel Studio Key Setup -->
@@ -443,6 +447,7 @@
   </div>
 
   <script src="./aiRouterEngine.js"></script>
+  <script src="./dialogueQualityEngine.js"></script>
   <script src="./studioBridge.js"></script>
   <script src="./aiDiscovery.js"></script>
   <script src="./localBrain.js"></script>

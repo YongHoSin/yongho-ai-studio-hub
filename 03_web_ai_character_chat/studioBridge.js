@@ -322,18 +322,30 @@ ${histText}
     return payload;
   }
 
-  async function generateStudioPoweredReply(ch, ms, userText, userState, localFallbackFn) {
+  async function generateStudioPoweredReply(ch, ms, userText, userState, localFallbackFn, intentHint) {
     const mode = getMode();
     const decision = decideProvider(userText, mode);
     const isCouncil = decision.provider === 'council';
     const activeProvider = isCouncil ? 'council' : decision.provider;
 
+    // SillyTavern V3 + Stanford Memory + PAD + Lorebook + Anti-Slop 통합 프롬프트 & 텔레메트리 생성
+    let qualityBundle = null;
+    if (window.DialogueQualityEngine) {
+      qualityBundle = window.DialogueQualityEngine.buildEnhancedPersonaPrompt(
+        ch, ms, userText, isCouncil ? 'gemini' : activeProvider, isCouncil, intentHint || 'neutral'
+      );
+    }
+
     let liveResult = null;
     let liveLabel = null;
     try {
       const targetForCall = isCouncil ? 'gemini' : activeProvider;
-      const prompt = buildPersonaStudioPrompt(ch, targetForCall, ms.messages, ms.memories, ms.affinityLevel, userText, isCouncil);
-      const freeSystemPrompt = `${ch.systemPrompt}\n절대 "AI", "ChatGPT", "Gemini", "Claude", "위원회" 같은 기술 용어를 쓰지 말고 오직 ${ch.name} 본인의 자연스러운 반말 2~3문장으로만 답하라. 반드시 순수 JSON 하나만 출력: {"reply":"답변","innerThought":"(속마음 1문장)","memoryNote":""}`;
+      const prompt = qualityBundle
+        ? qualityBundle.prompt
+        : buildPersonaStudioPrompt(ch, targetForCall, ms.messages, ms.memories, ms.affinityLevel, userText, isCouncil);
+      const freeSystemPrompt = qualityBundle
+        ? qualityBundle.prompt
+        : `${ch.systemPrompt}\n절대 "AI", "ChatGPT", "Gemini", "Claude", "위원회" 같은 기술 용어를 쓰지 말고 오직 ${ch.name} 본인의 자연스러운 반말 2~3문장으로만 답하라. 반드시 순수 JSON 하나만 출력: {"reply":"답변","innerThought":"(속마음 1문장)","memoryNote":""}`;
       const called = await callLiveForProvider(targetForCall, prompt, userState.tier, { freeSystemPrompt, userText });
       if (called && called.raw) {
         const parsed = safeParseJson(called.raw);
@@ -370,13 +382,30 @@ ${histText}
     }
 
     const localOut = localFallbackFn();
-    const finalReply = liveResult
+    let finalReply = liveResult
       ? liveResult.reply
       : enrichCharacterReplyNaturally(ch, localOut.reply, userText, activeProvider, isCouncil, !!localOut.domainMatched);
     const finalInnerThought = (liveResult && liveResult.innerThought) ? liveResult.innerThought : localOut.innerThought;
     const finalMemory = (liveResult && liveResult.memoryNote) ? liveResult.memoryNote : localOut.memoryNote;
 
+    // Anti-Slop 정제 + 바이그램 중복 검사 + 자연 기억 콜백 적용
+    let antiSlopReport = null;
+    if (window.DialogueQualityEngine) {
+      const recentAi = (ms.messages || []).filter(m => m.sender === 'ai');
+      const polished = window.DialogueQualityEngine.polishAndEnhanceReply(
+        finalReply, recentAi, ch, qualityBundle && qualityBundle.telemetry, userText
+      );
+      finalReply = polished.text || finalReply;
+      antiSlopReport = polished.antiSlopReport;
+    }
+
     const studioMeta = buildStudioPayload(activeProvider, decision.reason, userText, visualCard, councilData, liveLabel, ch.name);
+    if (qualityBundle && qualityBundle.telemetry) {
+      studioMeta.qualityTelemetry = {
+        ...qualityBundle.telemetry,
+        antiSlopReport
+      };
+    }
 
     return {
       reply: finalReply,
